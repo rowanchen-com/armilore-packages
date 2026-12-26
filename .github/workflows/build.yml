@@ -1,8 +1,11 @@
-name: Build and publish one runtime version
+name: Build one runtime version
 
 on:
   workflow_call:
     inputs:
+      publish:
+        required: true
+        type: boolean
       product:
         required: true
         type: string
@@ -102,24 +105,15 @@ jobs:
             out/VERSION
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
+          retention-days: 1
           overwrite: true
 
-  publish:
+  verify:
     needs: compile
-    name: Publish ${{ inputs.tag }}
+    name: Verify ${{ inputs.tag }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    permissions:
-      contents: write
-    concurrency:
-      group: runtime-${{ inputs.tag }}
-      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: builders
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.product }}-${{ inputs.version }}-amd64
@@ -156,6 +150,35 @@ jobs:
           cd release
           sha256sum "$prefix-linux-amd64.tar.gz" "$prefix-linux-arm64.tar.gz" > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.tag }}
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: verify
+    name: Publish ${{ inputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: runtime-${{ inputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: builders
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.tag }}
+          path: release
       - name: Publish versioned assets to this repository
         shell: bash
         env:

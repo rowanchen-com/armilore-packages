@@ -1,0 +1,51 @@
+name: Runtime packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'Runtime'
+        type: choice
+        required: true
+        options: [nginx, php, mysql, mariadb, percona]
+      version:
+        description: 'Exact catalog version, default or all'
+        type: string
+        default: 'default'
+        required: true
+      publish:
+        description: 'Publish verified archives to GitHub Releases'
+        type: boolean
+        default: true
+  schedule:
+    - cron: '0 3 * * 1'
+    - cron: '0 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    with:
+      product: ${{ inputs.product || (github.event.schedule == '0 3 * * 1' && 'nginx' || 'php') }}
+      selection: ${{ inputs.version || 'all' }}
+
+  runtime:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ (needs.plan.outputs.product == 'nginx' || needs.plan.outputs.product == 'php') && 4 || 1 }}
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.releases) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build.yml
+    with:
+      product: ${{ needs.plan.outputs.product }}
+      version: ${{ matrix.package.version }}
+      tag: ${{ matrix.package.tag }}
+      source_sha256: ${{ matrix.package.source_sha256 }}
+      catalog_sha: ${{ needs.plan.outputs.catalog_sha }}
+      publish: ${{ github.event_name == 'schedule' || inputs.publish }}

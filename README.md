@@ -22,24 +22,26 @@
 
 [Armilore](https://github.com/rowanchen-com/armilore) uses these releases for prebuilt installations. The workflow checks out the exact [app store](https://github.com/rowanchen-com/armilore-appstore) commit used to plan the build, including the shared recipes and source checksums.
 
-All workflows call [builders/build.sh](builders/build.sh) with `PRODUCT`, `VERSION`, `SOURCE_SHA256` and `TARGET_ARCH`. The catalog selects the same build script as a local source installation. When pinning `ARMILORE_CATALOG_REF`, use a revision that provides `source_recipe` in `apps/shared/scripts/build.sh`.
+All runtime builds call [builders/build.sh](builders/build.sh) with `PRODUCT`, `VERSION`, `SOURCE_SHA256` and `TARGET_ARCH`. The catalog selects the same build script as a local source installation. When pinning `ARMILORE_CATALOG_REF`, use a revision that provides `source_recipe` in `apps/shared/scripts/build.sh`.
 
-| Workflow | Manual input | Default tag | Archive per architecture |
+[Runtime packages](.github/workflows/release.yml) is the shared entry point. Select a product and version. Clear `publish` to build and verify without changing any Release. The verified archive set is available from Actions for seven days.
+
+| Product | `product` | Default tag | Archive per architecture |
 |---|---|---|---|
-| [Nginx](.github/workflows/build-nginx.yml) | `nginx_version` | `pkg-nginx-<version>` | `nginx-linux-<arch>.tar.gz` |
-| [PHP CLI and FPM](.github/workflows/build-php.yml) | `series` | `pkg-php-<version>` | `php-<version>-linux-<arch>.tar.gz` |
-| [MySQL, MariaDB, Percona](.github/workflows/build-sql.yml) | `product`, `series` | `pkg-<product>-<version>` | `<product>-<version>-linux-<arch>.tar.gz` |
+| Nginx | `nginx` | `pkg-nginx-<version>` | `nginx-linux-<arch>.tar.gz` |
+| PHP CLI and FPM | `php` | `pkg-php-<version>` | `php-<version>-linux-<arch>.tar.gz` |
+| MySQL, MariaDB, Percona | `mysql`, `mariadb`, `percona` | `pkg-<product>-<version>` | `<product>-<version>-linux-<arch>.tar.gz` |
 
 Each release contains both Linux architectures (`amd64`, `arm64`), `VERSION` and `SHA256SUMS.txt`. The manual SQL workflow targets Ubuntu 24.04 and uses system libraries. Nginx and PHP builds use Debian 11 with glibc 2.31. [bundle-libs.sh](builders/bundle-libs.sh) sets relative library paths and checks linked dependencies. Other distributions need separate validation. PHP includes headers, `php-config` and `phpize` for extension builds.
 
 ## Publishing and initial cutover
 
 1. Prepare the catalog revision first. Each `apps/<product>/versions/<version>/data.yml` needs an exact three-part version and the lowercase `source_sha256` of the official Nginx `.tar.gz` or PHP `.tar.xz`. The catalog revision must include the Rust validator, `Cargo.lock` and support for `--require-source`. A custom `release_tag` overrides the default above.
-2. For a staged migration, set the Actions repository variable `ARMILORE_CATALOG_REF` here to that commit SHA in the public catalog. By default [plan.yml](.github/workflows/plan.yml) reads `main`. The catalog job runs with read-only permissions. No cross-repository write token is required.
-3. Pushing to `main` runs validation only. To publish on demand, run the [workflows](https://github.com/rowanchen-com/armilore-packages/actions) with `all`, `default` or one exact version. Weekly builds start Monday at 03:00 UTC for Nginx and 04:00 UTC for PHP. An appstore-only change does not trigger an immediate rebuild.
+2. For a staged migration, set the Actions repository variable `ARMILORE_CATALOG_REF` here to that commit SHA in the public catalog. By default [ci.yml](.github/workflows/ci.yml) reads `main`. The catalog job runs with read-only permissions. No cross-repository write token is required.
+3. Pushing to `main` runs validation only. To publish on demand, run [Runtime packages](https://github.com/rowanchen-com/armilore-packages/actions/workflows/release.yml) on `main` with `version` set to `default`, `all` or one exact version. Weekly builds start Monday at 03:00 UTC for Nginx and 04:00 UTC for PHP. An appstore-only change does not trigger an immediate rebuild.
 4. Check both archives, `VERSION` and the checksums on each public release before switching the live catalog. Merge the prepared catalog revision, clear any temporary ref, and sync the panel. Keep older downloads available until existing installations have migrated.
 
-[Each version](.github/workflows/runtime.yml) has its own two native build jobs and a publisher. A failed version does not block another. Only the publisher receives write permission. It verifies the version files and ELF architectures, then [stages the assets](builders/publish.sh) and checks GitHub's digests before replacing the previous files. A forced interruption can leave `pending-` or `previous-` assets. Check the run log and the checksums before restoring names or retrying. Rebuilding a tag requires editable releases.
+[Each version](.github/workflows/build.yml) has its own two native build jobs and a publisher. A failed version does not block another. Only the publisher receives write permission. It verifies the version files and ELF architectures, then [stages the assets](builders/publish.sh) and checks GitHub's digests before replacing the previous files. A forced interruption can leave `pending-` or `previous-` assets. Check the run log and the checksums before restoring names or retrying. Rebuilding a tag requires editable releases.
 
 The runtime checksum catches mismatched downloads. It does not authenticate the publisher independently of the release host. The catalog's `source_sha256` pins the upstream source, which differs from the final archive.
 
