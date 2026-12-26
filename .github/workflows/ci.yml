@@ -1,0 +1,36 @@
+name: Validate Builders
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [nginx, php, mysql, mariadb, percona]
+    uses: ./.github/workflows/plan.yml
+    with:
+      product: ${{ matrix.product }}
+      selection: all
+
+  lint-scripts:
+    name: Check Builder Shell Syntax
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check bash syntax
+        run: |
+          set -euo pipefail
+          for s in builders/*.sh; do
+            bash -n "$s"
+          done

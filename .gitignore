@@ -1,0 +1,6 @@
+out/
+dist/
+artifacts/
+*.tar.gz
+*.tar.xz
+.DS_Store

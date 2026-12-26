@@ -1,0 +1,39 @@
+name: Build Precompiled SQL
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        type: choice
+        required: true
+        options: [mysql, mariadb, percona]
+      series:
+        description: 'Exact catalog version, all or default'
+        type: string
+        default: 'default'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    uses: ./.github/workflows/plan.yml
+    with:
+      product: ${{ inputs.product }}
+      selection: ${{ inputs.series || 'default' }}
+
+  release:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.releases) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/runtime.yml
+    with:
+      product: ${{ inputs.product }}
+      version: ${{ matrix.package.version }}
+      tag: ${{ matrix.package.tag }}
+      source_sha256: ${{ matrix.package.source_sha256 }}
+      catalog_sha: ${{ needs.plan.outputs.catalog_sha }}

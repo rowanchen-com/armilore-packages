@@ -1,0 +1,39 @@
+name: Build Precompiled Nginx
+
+on:
+  workflow_dispatch:
+    inputs:
+      nginx_version:
+        description: 'Declared Nginx version, all or default'
+        required: false
+        type: string
+        default: 'all'
+  schedule:
+    # Rebuild all declared versions weekly.
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    uses: ./.github/workflows/plan.yml
+    with:
+      product: nginx
+      selection: ${{ inputs.nginx_version || 'all' }}
+
+  release:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.releases) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/runtime.yml
+    with:
+      product: nginx
+      version: ${{ matrix.package.version }}
+      tag: ${{ matrix.package.tag }}
+      source_sha256: ${{ matrix.package.source_sha256 }}
+      catalog_sha: ${{ needs.plan.outputs.catalog_sha }}

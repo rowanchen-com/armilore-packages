@@ -1,0 +1,39 @@
+name: Build Precompiled PHP
+
+on:
+  workflow_dispatch:
+    inputs:
+      series:
+        description: 'Declared PHP version, all or default'
+        required: false
+        type: string
+        default: 'all'
+  schedule:
+    # Rebuild all declared versions weekly.
+    - cron: '0 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    uses: ./.github/workflows/plan.yml
+    with:
+      product: php
+      selection: ${{ inputs.series || 'all' }}
+
+  release:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.releases) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/runtime.yml
+    with:
+      product: php
+      version: ${{ matrix.package.version }}
+      tag: ${{ matrix.package.tag }}
+      source_sha256: ${{ matrix.package.source_sha256 }}
+      catalog_sha: ${{ needs.plan.outputs.catalog_sha }}
