@@ -24,7 +24,7 @@
 
 All runtime builds call [builders/build.sh](builders/build.sh) with `PRODUCT`, `VERSION`, `SOURCE_SHA256` and `TARGET_ARCH`. The catalog selects the same build script as a local source installation. When pinning `ARMILORE_CATALOG_REF`, use a revision that provides `source_recipe` in `apps/shared/scripts/build.sh`.
 
-[Runtime packages](.github/workflows/release.yml) is the shared entry point. Select a product and version. Clear `publish` to build and verify without changing any Release. The verified archive set is available from Actions for seven days.
+[Runtime packages](.github/workflows/release.yml) runs on demand. Select a product and version. By default it builds and verifies both architectures and keeps the archives in Actions for seven days. Enable `publish` to update GitHub Releases.
 
 | Product | `product` | Default tag | Archive per architecture |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Each release contains both Linux architectures (`amd64`, `arm64`), `VERSION` and
 
 1. Prepare the catalog revision first. Each `apps/<product>/versions/<version>/data.yml` needs an exact three-part version and the lowercase `source_sha256` of the official Nginx `.tar.gz` or PHP `.tar.xz`. The catalog revision must include the Rust validator, `Cargo.lock` and support for `--require-source`. A custom `release_tag` overrides the default above.
 2. For a staged migration, set the Actions repository variable `ARMILORE_CATALOG_REF` here to that commit SHA in the public catalog. By default [ci.yml](.github/workflows/ci.yml) reads `main`. The catalog job runs with read-only permissions. No cross-repository write token is required.
-3. Pushing to `main` runs validation only. To publish on demand, run [Runtime packages](https://github.com/rowanchen-com/armilore-packages/actions/workflows/release.yml) on `main` with `version` set to `default`, `all` or one exact version. Weekly builds start Monday at 03:00 UTC for Nginx and 04:00 UTC for PHP. An appstore-only change does not trigger an immediate rebuild.
+3. Pull requests to `main` run validation automatically. For a standalone check, run [Validate Builders](https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml). To build, run [Runtime packages](https://github.com/rowanchen-com/armilore-packages/actions/workflows/release.yml) manually on `main` with `version` set to `default`, `all` or one exact version.
 4. Check both archives, `VERSION` and the checksums on each public release before switching the live catalog. Merge the prepared catalog revision, clear any temporary ref, and sync the panel. Keep older downloads available until existing installations have migrated.
 
 [Each version](.github/workflows/build.yml) has its own two native build jobs and a publisher. A failed version does not block another. Only the publisher receives write permission. It verifies the version files and ELF architectures, then [stages the assets](builders/publish.sh) and checks GitHub's digests before replacing the previous files. A forced interruption can leave `pending-` or `previous-` assets. Check the run log and the checksums before restoring names or retrying. Rebuilding a tag requires editable releases.

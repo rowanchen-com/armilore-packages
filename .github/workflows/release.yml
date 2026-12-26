@@ -16,10 +16,7 @@ on:
       publish:
         description: 'Publish verified archives to GitHub Releases'
         type: boolean
-        default: true
-  schedule:
-    - cron: '0 3 * * 1'
-    - cron: '0 4 * * 1'
+        default: false
 
 permissions:
   contents: read
@@ -29,8 +26,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
     with:
-      product: ${{ inputs.product || (github.event.schedule == '0 3 * * 1' && 'nginx' || 'php') }}
-      selection: ${{ inputs.version || 'all' }}
+      product: ${{ inputs.product }}
+      selection: ${{ inputs.version }}
 
   runtime:
     needs: plan
@@ -48,4 +45,4 @@ jobs:
       tag: ${{ matrix.package.tag }}
       source_sha256: ${{ matrix.package.source_sha256 }}
       catalog_sha: ${{ needs.plan.outputs.catalog_sha }}
-      publish: ${{ github.event_name == 'schedule' || inputs.publish }}
+      publish: ${{ inputs.publish }}

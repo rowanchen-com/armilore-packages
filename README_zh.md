@@ -24,7 +24,7 @@
 
 所有运行时都通过 [builders/build.sh](builders/build.sh) 构建，统一传入 `PRODUCT`、`VERSION`、`SOURCE_SHA256` 和 `TARGET_ARCH`。商店负责选择编译脚本，主机源码安装也使用同一套逻辑。指定 `ARMILORE_CATALOG_REF` 时，请选用 `apps/shared/scripts/build.sh` 中已提供 `source_recipe` 的商店提交。
 
-[Runtime packages](.github/workflows/release.yml) 是统一的构建入口。选择产品和版本后，可关闭 `publish`，只构建和校验，不改动已有 Release。通过校验的双架构文件可在 Actions 下载 7 天。
+[Runtime packages](.github/workflows/release.yml) 按需运行。选好产品和版本后，默认只构建并校验两个架构的文件，产物在 Actions 保留 7 天。需要发布到 GitHub Releases 时勾选 `publish`。
 
 | 产品 | `product` | 默认标签 | 每种架构的压缩包 |
 |---|---|---|---|
@@ -38,7 +38,7 @@
 
 1. 先准备商店版本。每个 `apps/<应用>/versions/<版本>/data.yml` 声明三段式完整版本号和小写 `source_sha256`。Nginx 对应官方 `.tar.gz`，PHP 对应官方 `.tar.xz`。商店仓库须包含 Rust 校验器、`Cargo.lock` 并支持 `--require-source`。如果写了 `release_tag`，以该标签为准。
 2. 首次切换时，可在本仓库的 Actions 变量中把 `ARMILORE_CATALOG_REF` 设为公开商店仓库中已准备好的提交 SHA。[读取清单的工作流](.github/workflows/ci.yml) 默认读取 `main`，只需要读权限，无需跨仓库写入令牌。
-3. 推送到 `main` 只运行校验。如需立即发布，可在 [Actions](https://github.com/rowanchen-com/armilore-packages/actions) 从 `main` 运行 Runtime packages，指定 `version` 为 `default`（默认版本）、`all` 或完整版本号。每周一 UTC 03:00 重建 Nginx，04:00 重建 PHP。单独修改商店不会立即触发构建。
+3. 面向 `main` 的 PR 自动校验。单独检查时可手动运行 [Validate Builders](https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml)。需要构建时，在 `main` 手动运行 [Runtime packages](https://github.com/rowanchen-com/armilore-packages/actions/workflows/release.yml)，指定 `version` 为 `default`（默认版本）、`all` 或完整版本号。
 4. 逐个确认公开 Release 中有两份压缩包、`VERSION` 和校验清单，再将商店变更合入主分支，清除临时指定的提交并同步面板。迁移期间保留旧下载地址，供仍使用旧脚本的面板使用。
 
 [每个版本](.github/workflows/build.yml) 独立构建和发布。某个版本失败时，其他版本可以继续。只有发布任务有写权限。它会检查内外版本文件和 ELF 架构，再由[发布脚本](builders/publish.sh) 上传临时文件、核对 GitHub 返回的摘要，最后切换正式文件名。强制中断可能留下 `pending-` 或 `previous-` 文件，恢复名称或重试前请先核对运行日志和校验清单。同标签重建要求 Release 可编辑。
