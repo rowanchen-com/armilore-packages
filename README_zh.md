@@ -22,6 +22,8 @@
 
 [Armilore](https://github.com/rowanchen-com/armilore) 在选择预编译包时下载本仓库的 Release。构建和安装使用 [armilore-appstore](https://github.com/rowanchen-com/armilore-appstore) 的同一套编译配方。每次发布固定商店提交、产品版本和源码校验值。
 
+所有工作流都通过 [builders/build.sh](builders/build.sh) 构建，统一传入 `PRODUCT`、`VERSION`、`SOURCE_SHA256` 和 `TARGET_ARCH`。商店负责选择编译脚本，主机源码安装也使用同一套逻辑。指定 `ARMILORE_CATALOG_REF` 时，请选用 `apps/shared/scripts/build.sh` 中已提供 `source_recipe` 的商店提交。
+
 | 工作流 | 手动输入参数 | 默认标签 | 每种架构的压缩包 |
 |---|---|---|---|
 | [Nginx](.github/workflows/build-nginx.yml) | `nginx_version` | `pkg-nginx-<版本>` | `nginx-linux-<架构>.tar.gz` |

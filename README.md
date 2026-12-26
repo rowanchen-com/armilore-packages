@@ -22,6 +22,8 @@
 
 [Armilore](https://github.com/rowanchen-com/armilore) uses these releases for prebuilt installations. The workflow checks out the exact [app store](https://github.com/rowanchen-com/armilore-appstore) commit used to plan the build, including the shared recipes and source checksums.
 
+All workflows call [builders/build.sh](builders/build.sh) with `PRODUCT`, `VERSION`, `SOURCE_SHA256` and `TARGET_ARCH`. The catalog selects the same build script as a local source installation. When pinning `ARMILORE_CATALOG_REF`, use a revision that provides `source_recipe` in `apps/shared/scripts/build.sh`.
+
 | Workflow | Manual input | Default tag | Archive per architecture |
 |---|---|---|---|
 | [Nginx](.github/workflows/build-nginx.yml) | `nginx_version` | `pkg-nginx-<version>` | `nginx-linux-<arch>.tar.gz` |

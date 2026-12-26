@@ -41,6 +41,10 @@ jobs:
         run: |
           set -euo pipefail
           [[ $PRODUCT =~ ^(nginx|php|mysql|mariadb|percona)$ ]]
+          source apps/shared/scripts/build.sh
+          recipe="$(source_recipe "$PRODUCT")"
+          [[ $recipe =~ ^shared/scripts/compile-[a-z0-9-]+\.sh$ ]]
+          bash -n "apps/$recipe"
           releases="$(cargo run --locked --quiet --bin catalogcheck -- --matrix "$PRODUCT" --require-source --select "$REQUESTED" apps)"
           matrix="$(jq -ce --arg prefix "pkg-$PRODUCT" '
             select(type == "array" and length > 0 and length <= 256)
