@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-packages?color=2563eb&style=flat-square" alt="License: MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-packages?color=2563eb&style=flat-square" alt="Apache-2.0" /></a>
   <a href="https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-packages/ci.yml?branch=main&label=Builder%20CI&style=flat-square" alt="Builder CI" /></a>
   <img src="https://img.shields.io/badge/Baseline-AlmaLinux%209%20%28glibc%202.34%29-475569?style=flat-square" alt="glibc 2.34 baseline" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
@@ -49,4 +49,4 @@ The runtime checksum catches mismatched downloads. It does not authenticate the 
 
 ## License
 
-[MIT License](LICENSE) covers this repository's build scripts. The bundled software and dependencies retain their own licenses.
+Armilore Packages © 2026 Rowan Chen. The build scripts and workflows in this repository use the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution. The app store recipes, packaged software and bundled dependencies retain their own licenses.

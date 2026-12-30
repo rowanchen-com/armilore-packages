@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-packages?color=2563eb&style=flat-square" alt="License: MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-packages?color=2563eb&style=flat-square" alt="Apache-2.0" /></a>
   <a href="https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-packages/ci.yml?branch=main&label=Builder%20CI&style=flat-square" alt="Builder CI" /></a>
   <img src="https://img.shields.io/badge/Baseline-AlmaLinux%209%20%28glibc%202.34%29-475569?style=flat-square" alt="glibc 2.34 基线" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
@@ -49,4 +49,4 @@ Nginx 和 PHP 在 AlmaLinux 9（glibc 2.34）上构建。[依赖打包脚本](bu
 
 ## 开源协议
 
-本仓库构建脚本采用 [MIT License](LICENSE)。打包的软件和依赖沿用各自的许可证。
+Armilore Packages © 2026 Rowan Chen。本仓库的构建脚本和工作流采用 [Apache License 2.0](LICENSE)，作者署名见 [NOTICE](NOTICE)。商店配方、打包的软件和依赖沿用各自的许可证。
