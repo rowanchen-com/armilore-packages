@@ -7,7 +7,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-packages?color=2563eb&style=flat-square" alt="License: MIT" /></a>
   <a href="https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-packages/ci.yml?branch=main&label=Builder%20CI&style=flat-square" alt="Builder CI" /></a>
-  <img src="https://img.shields.io/badge/Baseline-Debian%2011%20%28glibc%202.31%29-475569?style=flat-square" alt="glibc 2.31 baseline" />
+  <img src="https://img.shields.io/badge/Baseline-AlmaLinux%209%20%28glibc%202.34%29-475569?style=flat-square" alt="glibc 2.34 baseline" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
 </p>
 
@@ -32,14 +32,16 @@ All runtime builds call [builders/build.sh](builders/build.sh) with `PRODUCT`, `
 | PHP CLI and FPM | `php` | `pkg-php-<version>` | `php-<version>-linux-<arch>.tar.gz` |
 | MySQL, MariaDB, Percona | `mysql`, `mariadb`, `percona` | `pkg-<product>-<version>` | `<product>-<version>-linux-<arch>.tar.gz` |
 
-Each release contains both Linux architectures (`amd64`, `arm64`), `VERSION` and `SHA256SUMS.txt`. The manual SQL workflow targets Ubuntu 24.04 and uses system libraries. Nginx and PHP builds use Debian 11 with glibc 2.31. [bundle-libs.sh](builders/bundle-libs.sh) sets relative library paths and checks linked dependencies. Other distributions need separate validation. PHP includes headers, `php-config` and `phpize` for extension builds.
+Each release contains Linux archives for `amd64` and `arm64`, plus `VERSION` and `SHA256SUMS.txt`. MySQL, MariaDB and Percona use Ubuntu 24.04 system libraries. On other [supported hosts](https://github.com/rowanchen-com/armilore#quick-install), install these databases from source.
+
+Nginx and PHP build on AlmaLinux 9 with glibc 2.34. [bundle-libs.sh](builders/bundle-libs.sh) sets relative library paths and checks linked dependencies and their glibc requirements. PHP includes headers, `php-config` and `phpize` for extension builds.
 
 ## Publishing and initial cutover
 
-1. Prepare the catalog revision first. Each `apps/<product>/versions/<version>/data.yml` needs an exact three-part version and the lowercase `source_sha256` of the official Nginx `.tar.gz` or PHP `.tar.xz`. The catalog revision must include the Rust validator, `Cargo.lock` and support for `--require-source`. A custom `release_tag` overrides the default above.
-2. For a staged migration, set the Actions repository variable `ARMILORE_CATALOG_REF` here to that commit SHA in the public catalog. By default [ci.yml](.github/workflows/ci.yml) reads `main`. The catalog job runs with read-only permissions. No cross-repository write token is required.
+1. Prepare the catalog revision first. Each `apps/<product>/versions/<version>/data.yml` needs an exact three-part version and the lowercase `source_sha256` of the official Nginx `.tar.gz` or PHP `.tar.xz`. The catalog revision must include the Rust validator, `Cargo.lock` and support for `--require-source`.
+2. Set the Actions repository variable `ARMILORE_CATALOG_REF` here to the catalog commit SHA used for this build. By default [ci.yml](.github/workflows/ci.yml) reads `main`. The catalog job runs with read-only permissions. No cross-repository write token is required.
 3. Pull requests to `main` run validation automatically. For a standalone check, run [Validate Builders](https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml). To build, run [Runtime packages](https://github.com/rowanchen-com/armilore-packages/actions/workflows/release.yml) manually on `main` with `version` set to `default`, `all` or one exact version.
-4. Check both archives, `VERSION` and the checksums on each public release before switching the live catalog. Merge the prepared catalog revision, clear any temporary ref, and sync the panel. Keep older downloads available until existing installations have migrated.
+4. Check both archives, `VERSION` and the checksums on each public release before switching the live catalog. Merge the prepared catalog revision, clear any temporary ref, and sync the panel.
 
 [Each version](.github/workflows/build.yml) has its own two native build jobs and a publisher. A failed version does not block another. Only the publisher receives write permission. It verifies the version files and ELF architectures, then [stages the assets](builders/publish.sh) and checks GitHub's digests before replacing the previous files. A forced interruption can leave `pending-` or `previous-` assets. Check the run log and the checksums before restoring names or retrying. Rebuilding a tag requires editable releases.
 

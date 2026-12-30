@@ -45,42 +45,27 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 345
-    container: ${{ (inputs.product == 'nginx' || inputs.product == 'php') && 'debian:11' || 'ubuntu:24.04' }}
+    container: ${{ (inputs.product == 'nginx' || inputs.product == 'php') && 'almalinux:9' || 'ubuntu:24.04' }}
     defaults:
       run:
         shell: bash
     steps:
-      - name: Install build dependencies for the runtime baseline
+      - name: Prepare native build container
         run: |
           set -euo pipefail
-          export DEBIAN_FRONTEND=noninteractive
-          if grep -qx ID=debian /etc/os-release && grep -qx 'VERSION_CODENAME=bullseye' /etc/os-release; then
-            # Live mirrors may still serve the index after deleting the .deb files.
-            # Keep signature checks enabled and scope expiry handling to the archive.
-            printf '%s\n' \
-              'deb [check-valid-until=no] http://archive.debian.org/debian bullseye main' \
-              'deb [check-valid-until=no] http://archive.debian.org/debian-security bullseye-security main' \
-              >/etc/apt/sources.list
-            rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
-          fi
-          apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
           case "$PRODUCT" in
+            nginx|php)
+              dnf -y --setopt=install_weak_deps=False --allowerasing install \
+                ca-certificates curl git-core tar gzip file binutils which util-linux \
+                findutils diffutils epel-release
+              dnf -y --enablerepo=crb install patchelf ;;
             mysql|mariadb|percona)
               echo "JOBS=2" >> "$GITHUB_ENV"
-              deps=(bzip2 cmake ninja-build bison libncurses-dev libssl-dev libaio-dev libtirpc-dev libudev-dev
-                libldap-dev libsasl2-dev libkrb5-dev libreadline-dev libcurl4-openssl-dev libxml2-dev
-                libpcre2-dev libnuma-dev zlib1g-dev liblz4-dev libzstd-dev libevent-dev libbz2-dev liblzma-dev libsystemd-dev rpcsvc-proto) ;;
-            nginx) deps=(cmake libzstd-dev) ;;
-            php) deps=(
-              autoconf bison re2c libssl-dev libcurl4-openssl-dev libxml2-dev
-              libsqlite3-dev libonig-dev libpng-dev libjpeg62-turbo-dev libwebp-dev
-              libfreetype6-dev libicu-dev libzip-dev libpq-dev libsodium-dev
-              libxslt1-dev libbz2-dev libgmp-dev libreadline-dev zlib1g-dev
-            ) ;;
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+              apt-get -y --no-install-recommends install ca-certificates git tar gzip util-linux ;;
             *) exit 2 ;;
           esac
-          apt-get -o Acquire::Retries=2 install -y --no-install-recommends \
-            ca-certificates curl git build-essential pkg-config perl file patchelf xz-utils "${deps[@]}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -91,6 +76,13 @@ jobs:
           path: catalog
           sparse-checkout: apps/shared/scripts
           persist-credentials: false
+      - name: Install dependencies from the selected catalog revision
+        run: |
+          set -euo pipefail
+          ARMILORE_ROOT="$RUNNER_TEMP/armilore"
+          source catalog/apps/shared/scripts/common.sh
+          source catalog/apps/shared/scripts/build.sh
+          build_deps "$PRODUCT"
       - name: Build and verify the selected runtime
         env:
           TARGET_ARCH: ${{ matrix.arch }}

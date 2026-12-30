@@ -57,7 +57,13 @@ for file in "${targets[@]}" "${libraries[@]}"; do
     patchelf --force-rpath --set-rpath "$path" "$file"
 done
 
-# Verify the final loader resolution, not just successful linking on the build host.
+# Newer symbols in a bundled dependency would still require a newer host libc.
+highest="$(readelf --version-info "${targets[@]}" "${libraries[@]}" \
+    | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -Vu | tail -n 1)"
+echo "Required glibc: $highest"
+printf '%s\n' "$highest" GLIBC_2.34 | sort -V -C
+
+# Check where each dependency will load after installation.
 for file in "${targets[@]}"; do
     deps="$(dependencies "$file")"
     while read -r name src; do
