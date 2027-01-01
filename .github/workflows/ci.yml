@@ -1,4 +1,4 @@
-name: Validate Builders
+name: Check container images
 
 on:
   pull_request:
@@ -6,83 +6,100 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      product:
+      target:
         type: string
-        required: true
-      selection:
+        default: all
+      version:
         type: string
-        required: true
+        default: ''
+      save:
+        type: boolean
+        default: false
     outputs:
-      product:
-        value: ${{ jobs.catalog.outputs.product }}
-      releases:
-        value: ${{ jobs.catalog.outputs.releases }}
-      catalog_sha:
-        value: ${{ jobs.catalog.outputs.catalog_sha }}
+      images:
+        value: ${{ jobs.plan.outputs.images }}
 
 permissions:
   contents: read
 
 jobs:
-  catalog:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+  plan:
+    runs-on: ubuntu-latest
     outputs:
-      product: ${{ steps.matrix.outputs.product }}
-      releases: ${{ steps.matrix.outputs.releases }}
-      catalog_sha: ${{ steps.checkout.outputs.commit }}
+      images: ${{ steps.matrix.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check builder shell syntax
-        run: for script in builders/*.sh; do bash -n "$script"; done
-      - id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: rowanchen-com/armilore-appstore
-          ref: ${{ vars.ARMILORE_CATALOG_REF || 'main' }}
-          path: catalog
-          persist-credentials: false
+      - run: for script in checks/*.sh; do bash -n "$script" || exit 1; done
       - id: matrix
-        name: Check recipes and resolve versions at one catalog commit
-        working-directory: catalog
-        shell: bash
+        name: Validate version sets and select exact tags
         env:
-          PRODUCT: ${{ inputs.product }}
-          REQUESTED: ${{ inputs.selection || 'all' }}
+          TARGET: ${{ inputs.target || 'all' }}
+          VERSION: ${{ inputs.version }}
+        shell: python
+        run: |
+          import json, os, re
+          from pathlib import Path
+
+          images = []
+          for name in ('openresty', 'php'):
+              php = name == 'php'
+              versions = json.loads(Path('images', name, 'versions.json').read_text())
+              pattern = r'8\.[456]\.[0-9]+' if php else r'[0-9]+(?:\.[0-9]+){3}'
+              if not isinstance(versions, list) or not all(re.fullmatch(pattern, v) for v in versions):
+                  raise ValueError(f'Invalid {name} versions')
+              series = {v.rsplit('.', 1)[0] for v in versions}
+              if len(versions) != len(series) or len(series) != (3 if php else 1):
+                  raise ValueError(f'Expect one patch per supported {name} series')
+              if os.environ['TARGET'] not in ('all', name):
+                  continue
+              for v in versions:
+                  if os.environ['VERSION'] not in ('', v):
+                      continue
+                  suffix = '-fpm' if php else ''
+                  images.append(dict(name=name, version=v, tag=v + suffix, alias=v.rsplit('.', 1)[0] + suffix))
+          if not images:
+              raise ValueError('No matching target and version')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('images=' + json.dumps(images), file=output)
+
+  verify:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.images) }}
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    env:
+      NAME: ${{ matrix.image.name }}
+      VERSION: ${{ matrix.image.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Dockerfile and build natively
         run: |
           set -euo pipefail
-          products=(nginx php mysql mariadb)
-          if [[ -n "$PRODUCT" ]]; then
-            [[ " ${products[*]} " == *" $PRODUCT "* && "$PRODUCT" =~ ^[a-z]+$ ]]
-            products=("$PRODUCT")
-          fi
-          [[ "$REQUESTED" =~ ^(all|default|[0-9]+\.[0-9]+\.[0-9]+)$ ]]
-          source apps/shared/scripts/build.sh
-          cargo build --locked --quiet --bin catalogcheck
-          for product in "${products[@]}"; do
-            recipe="$(source_recipe "$product")"
-            [[ $recipe =~ ^shared/scripts/compile-[a-z0-9-]+\.sh$ ]]
-            bash -n "apps/$recipe"
-            releases="$(target/debug/catalogcheck --matrix "$product" --require-source --select "$REQUESTED" apps)"
-            matrix="$(jq -ce --arg prefix "pkg-$product" '
-              select(type == "array" and length > 0 and length <= 256)
-              | select(all(.[];
-                (.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) and
-                (.tag == $prefix or (.tag | startswith($prefix + "-"))) and
-                (.tag | test("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")) and
-                (.source_sha256 | test("^[a-f0-9]{64}$"))))
-              | select((map(.tag) | unique | length) == length)
-              | select((map(.version) | unique | length) == length)
-              | map({version, tag, source_sha256})
-            ' <<< "$releases")" || {
-              echo "::error::Expected unique versions, tags and source checksums for $product"
-              exit 1
-            }
-            jq -r '.[] | [.version, .tag, .source_sha256] | @tsv' <<< "$matrix"
-            if [[ -n "$PRODUCT" ]]; then
-              printf 'product=%s\n' "$product" >> "$GITHUB_OUTPUT"
-              printf 'releases=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
-            fi
-          done
+          docker buildx build --check --build-arg VERSION="$VERSION" "images/$NAME"
+          docker buildx build --load --provenance=false --build-arg VERSION="$VERSION" \
+            --label org.opencontainers.image.source=https://github.com/armilore/containers \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.version="$VERSION" \
+            -t "local/$NAME:$VERSION" "images/$NAME"
+          test "$(docker inspect --type=image --format '{{.Os}}/{{.Architecture}}' "local/$NAME:$VERSION")" = "linux/$ARCH"
+      - name: Verify the final image
+        run: bash "checks/verify-$NAME.sh" "local/$NAME:$VERSION"
+      - if: inputs.save
+        run: docker image save -o "$ARCH.tar" "local/$NAME:$VERSION"
+      - if: inputs.save
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.image.name }}-${{ matrix.image.version }}-${{ matrix.arch }}
+          path: ${{ matrix.arch }}.tar
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true

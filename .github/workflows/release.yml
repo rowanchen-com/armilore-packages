@@ -1,48 +1,82 @@
-name: Runtime packages
+name: Publish container images
 
 on:
   workflow_dispatch:
     inputs:
-      product:
-        description: 'Runtime'
+      target:
+        description: Image
         type: choice
+        options: [all, openresty, php]
+        default: all
         required: true
-        options: [nginx, php, mysql, mariadb]
       version:
-        description: 'Exact catalog version, default or all'
+        description: Exact numeric version without suffix (empty selects all)
         type: string
-        default: 'default'
-        required: true
+        required: false
       publish:
-        description: 'Publish verified archives to GitHub Releases'
+        description: Publish verified images to GHCR
         type: boolean
         default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
 jobs:
-  plan:
+  verify:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
     with:
-      product: ${{ inputs.product }}
-      selection: ${{ inputs.version }}
+      target: ${{ inputs.target }}
+      version: ${{ inputs.version }}
+      save: ${{ inputs.publish }}
 
-  runtime:
-    needs: plan
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ (needs.plan.outputs.product == 'nginx' || needs.plan.outputs.product == 'php') && 4 || 1 }}
-      matrix:
-        package: ${{ fromJSON(needs.plan.outputs.releases) }}
+  publish:
+    needs: verify
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'armilore/containers'
+    runs-on: ubuntu-latest
     permissions:
-      contents: write
-    uses: ./.github/workflows/build.yml
-    with:
-      product: ${{ needs.plan.outputs.product }}
-      version: ${{ matrix.package.version }}
-      tag: ${{ matrix.package.tag }}
-      source_sha256: ${{ matrix.package.source_sha256 }}
-      catalog_sha: ${{ needs.plan.outputs.catalog_sha }}
-      publish: ${{ inputs.publish }}
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: ${{ fromJSON(needs.verify.outputs.images) }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ matrix.image.name }}-${{ matrix.image.version }}-*
+          merge-multiple: true
+      - name: Publish the tested images and assemble an OCI index
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ghcr.io/armilore/${{ matrix.image.name }}
+          TAG: ${{ matrix.image.tag }}
+          SERIES: ${{ matrix.image.alias }}
+        run: |
+          set -euo pipefail
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          images=()
+          for arch in amd64 arm64; do
+            skopeo inspect --config "docker-archive:$arch.tar" | jq -e --arg arch "$arch" --arg sha "$GITHUB_SHA" '
+              .os == "linux" and .architecture == $arch and
+              .config.Labels["org.opencontainers.image.revision"] == $sha'
+            skopeo copy --format oci --digestfile "$arch.digest" \
+              "docker-archive:$arch.tar" "docker://$REPO:$TAG-$arch"
+            images+=("$REPO@$(cat "$arch.digest")")
+          done
+          docker buildx imagetools create \
+            --annotation index:org.opencontainers.image.source=https://github.com/armilore/containers \
+            --tag "$REPO:$TAG" --tag "$REPO:$SERIES" "${images[@]}"
+          for ref in "$REPO:$TAG" "$REPO:$SERIES"; do
+            docker buildx imagetools inspect --raw "$ref" | jq -e '
+              .mediaType == "application/vnd.oci.image.index.v1+json" and
+              ([.manifests[].platform | .os + "/" + .architecture] | sort == ["linux/amd64", "linux/arm64"])'
+          done
