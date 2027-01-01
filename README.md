@@ -32,13 +32,13 @@ All runtime builds call [builders/build.sh](builders/build.sh) with `PRODUCT`, `
 | PHP CLI and FPM | `php` | `pkg-php-<version>` | `php-<version>-linux-<arch>.tar.gz` |
 | MySQL, MariaDB, Percona | `mysql`, `mariadb`, `percona` | `pkg-<product>-<version>` | `<product>-<version>-linux-<arch>.tar.gz` |
 
-Each release contains Linux archives for `amd64` and `arm64`, plus `VERSION` and `SHA256SUMS.txt`. MySQL, MariaDB and Percona use Ubuntu 24.04 system libraries. On other [supported hosts](https://github.com/rowanchen-com/armilore#quick-install), install these databases from source.
+Each release contains Linux archives for `amd64` and `arm64`, plus `VERSION` and `SHA256SUMS.txt`.
 
-Nginx and PHP build on AlmaLinux 9 with glibc 2.34. [bundle-libs.sh](builders/bundle-libs.sh) sets relative library paths and checks linked dependencies and their glibc requirements. PHP includes headers, `php-config` and `phpize` for extension builds.
+Nginx, PHP, MySQL, MariaDB and Percona build on AlmaLinux 9 with glibc 2.34. New archives carry their non-glibc shared dependencies, including those of SQL plugins and private libraries. Rebuild and verify both architectures for each SQL version before switching the live catalog. Older Ubuntu builds do not have the verified baseline marker. [bundle-libs.sh](builders/bundle-libs.sh) sets relative library paths and checks linked dependencies and their glibc requirements. PHP includes headers, `php-config` and `phpize` for extension builds.
 
 ## Publishing and initial cutover
 
-1. Prepare the catalog revision first. Each `apps/<product>/versions/<version>/data.yml` needs an exact three-part version and the lowercase `source_sha256` of the official Nginx `.tar.gz` or PHP `.tar.xz`. The catalog revision must include the Rust validator, `Cargo.lock` and support for `--require-source`.
+1. Prepare the catalog revision first. Each `apps/<product>/versions/<version>/data.yml` needs an exact three-part version and the lowercase `source_sha256` of the official source archive used by that product’s recipe. The catalog revision must include the Rust validator, `Cargo.lock` and support for `--require-source`.
 2. Set the Actions repository variable `ARMILORE_CATALOG_REF` here to the catalog commit SHA used for this build. By default [ci.yml](.github/workflows/ci.yml) reads `main`. The catalog job runs with read-only permissions. No cross-repository write token is required.
 3. Pull requests to `main` run validation automatically. For a standalone check, run [Validate Builders](https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml). To build, run [Runtime packages](https://github.com/rowanchen-com/armilore-packages/actions/workflows/release.yml) manually on `main` with `version` set to `default`, `all` or one exact version.
 4. Check both archives, `VERSION` and the checksums on each public release before switching the live catalog. Merge the prepared catalog revision, clear any temporary ref, and sync the panel.

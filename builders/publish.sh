@@ -15,7 +15,6 @@ files=("$prefix-linux-amd64.tar.gz" "$prefix-linux-arm64.tar.gz" VERSION SHA256S
 sha256sum --strict -c SHA256SUMS.txt
 title="Armilore $PRODUCT $VERSION · Linux amd64 / arm64"
 baseline='AlmaLinux 9 (glibc 2.34)'
-if [[ $PRODUCT =~ ^(mysql|mariadb|percona)$ ]]; then baseline='Ubuntu 24.04'; fi
 notes="$(printf '%s baseline.\n\nCatalog: rowanchen-com/armilore-appstore@%s\n\nBuilders: %s@%s\n\nSource SHA-256: %s\n\nBuild: %s/%s/actions/runs/%s\n' \
     "$baseline" "$CATALOG_SHA" "$GH_REPO" "$GITHUB_SHA" "$SOURCE_SHA256" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID")"
 

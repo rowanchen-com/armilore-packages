@@ -32,13 +32,13 @@
 | PHP CLI 与 FPM | `php` | `pkg-php-<版本>` | `php-<版本>-linux-<架构>.tar.gz` |
 | MySQL、MariaDB、Percona | `mysql`、`mariadb`、`percona` | `pkg-<产品>-<版本>` | `<产品>-<版本>-linux-<架构>.tar.gz` |
 
-每个 Release 提供 Linux `amd64` 和 `arm64` 两份压缩包，另附 `VERSION` 和 `SHA256SUMS.txt`。MySQL、MariaDB 和 Percona 使用 Ubuntu 24.04 的系统共享库。在其他[支持的系统](https://github.com/rowanchen-com/armilore/blob/main/README_zh.md)上，请选择源码编译。
+每个 Release 提供 Linux `amd64` 和 `arm64` 两份压缩包，另附 `VERSION` 和 `SHA256SUMS.txt`。
 
-Nginx 和 PHP 在 AlmaLinux 9（glibc 2.34）上构建。[依赖打包脚本](builders/bundle-libs.sh) 设置相对库路径，检查动态链接和 glibc 版本上限。PHP 包保留头文件、`php-config` 和 `phpize`，可用于编译扩展。
+Nginx、PHP、MySQL、MariaDB 和 Percona 均在 AlmaLinux 9（glibc 2.34）上构建。新包自带 glibc 以外的动态依赖，包括 SQL 插件和私有库的依赖。旧版 Ubuntu 构建缺少基线验证标记，切换线上商店前需按版本重建并验证两种架构。[依赖打包脚本](builders/bundle-libs.sh) 设置相对库路径，检查动态链接和 glibc 版本上限。PHP 包保留头文件、`php-config` 和 `phpize`，可用于编译扩展。
 
 ## 首次切换与后续发布
 
-1. 先准备商店版本。每个 `apps/<应用>/versions/<版本>/data.yml` 声明三段式完整版本号和小写 `source_sha256`。Nginx 对应官方 `.tar.gz`，PHP 对应官方 `.tar.xz`。商店仓库须包含 Rust 校验器、`Cargo.lock` 并支持 `--require-source`。
+1. 先准备商店版本。每个 `apps/<应用>/versions/<版本>/data.yml` 声明三段式完整版本号和小写 `source_sha256`。校验值对应各编译配方使用的官方源码包。商店仓库须包含 Rust 校验器、`Cargo.lock` 并支持 `--require-source`。
 2. 首次切换时，可在本仓库的 Actions 变量中把 `ARMILORE_CATALOG_REF` 设为公开商店仓库中已准备好的提交 SHA。[读取清单的工作流](.github/workflows/ci.yml) 默认读取 `main`，只需要读权限，无需跨仓库写入令牌。
 3. 面向 `main` 的 PR 自动校验。单独检查时可手动运行 [Validate Builders](https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml)。需要构建时，在 `main` 手动运行 [Runtime packages](https://github.com/rowanchen-com/armilore-packages/actions/workflows/release.yml)，指定 `version` 为 `default`（默认版本）、`all` 或完整版本号。
 4. 逐个确认公开 Release 中有两份压缩包、`VERSION` 和校验清单，再将商店变更合入主分支，清除临时指定的提交并同步面板。迁移期间保留旧下载地址，供仍使用旧脚本的面板使用。
