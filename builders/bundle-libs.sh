@@ -19,14 +19,38 @@ is_glibc() {
     esac
 }
 
+readonly glibc_limit=GLIBC_2.34
+readonly glibc_pattern='GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?'
+
+report_glibc_overruns() {
+    local file info version
+    for file in "$@"; do
+        info="$(readelf --version-info -- "$file")"
+        # Sort the ceiling alongside the required versions, then report only newer ones.
+        while IFS= read -r version; do
+            printf '%s requires %s (limit %s)\n' "$file" "$version" "$glibc_limit"
+            readelf --dyn-syms --wide -- "$file" | awk -v version="$version" '
+                $7 == "UND" {
+                    split($8, symbol, "@")
+                    if (symbol[2] == version) print "  " $8
+                }'
+        done < <(
+            { echo "$glibc_limit"; grep -oE "$glibc_pattern" <<< "$info"; } |
+                sort -Vu | awk -v limit="$glibc_limit" 'above {print} $0 == limit {above = 1}'
+        )
+    done >&2
+}
+
 dependencies() {
     local output
-    output="$(ldd "$1" 2>&1)" || {
-        printf 'ldd failed for %s\n%s\n' "$1" "$output" >&2
-        return 1
-    }
-    if [[ $output == *"not found"* ]]; then
+    if ! output="$(ldd "$1" 2>&1)" || [[ $output == *"not found"* ]]; then
         printf 'Unresolved dependencies for %s\n%s\n' "$1" "$output" >&2
+        # The container's loader can reject a newer symbol before bundling starts.
+        if [[ $output == *GLIBC_* ]]; then
+            local -a resolved
+            mapfile -t resolved < <(awk '$2 == "=>" && $3 ~ /^\// {print $3}' <<< "$output")
+            report_glibc_overruns "$1" "${resolved[@]}"
+        fi
         return 1
     fi
     # ldd resolves the full transitive graph. Preserve the requested SONAME.
@@ -91,10 +115,13 @@ for file in "${libraries[@]}"; do
 done
 
 # Newer symbols in a bundled dependency would still require a newer host libc.
-highest="$(readelf --version-info "${targets[@]}" "${libraries[@]}" \
-    | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -Vu | tail -n 1)"
+highest="$(readelf --version-info -- "${targets[@]}" "${libraries[@]}" \
+    | grep -oE "$glibc_pattern" | sort -Vu | tail -n 1)"
 echo "Required glibc: $highest"
-printf '%s\n' "$highest" GLIBC_2.34 | sort -V -C
+if ! printf '%s\n' "$highest" "$glibc_limit" | sort -V -C; then
+    report_glibc_overruns "${targets[@]}" "${libraries[@]}"
+    exit 1
+fi
 
 # Check every library as well as each entry point with no loader overrides.
 for file in "${targets[@]}" "${libraries[@]}"; do
@@ -110,5 +137,5 @@ for file in "${targets[@]}" "${libraries[@]}"; do
 done
 # Record the verified ABI ceiling inside the checksummed archive.
 [[ ! -L $lib_dir/.armilore-glibc ]] || exit 1
-printf '%s\n' GLIBC_2.34 > "$lib_dir/.armilore-glibc"
+printf '%s\n' "$glibc_limit" > "$lib_dir/.armilore-glibc"
 echo "Bundled ${#libraries[@]} libraries for ${#targets[@]} ELF files"

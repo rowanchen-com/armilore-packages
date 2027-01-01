@@ -53,7 +53,7 @@ jobs:
           REQUESTED: ${{ inputs.selection || 'all' }}
         run: |
           set -euo pipefail
-          products=(nginx php mysql mariadb percona)
+          products=(nginx php mysql mariadb)
           if [[ -n "$PRODUCT" ]]; then
             [[ " ${products[*]} " == *" $PRODUCT "* && "$PRODUCT" =~ ^[a-z]+$ ]]
             products=("$PRODUCT")

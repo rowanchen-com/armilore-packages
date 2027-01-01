@@ -8,13 +8,13 @@ git check-ref-format "refs/tags/$TAG"
 cd release
 case "$PRODUCT" in
     nginx) prefix=nginx ;;
-    php|mysql|mariadb|percona) prefix="$PRODUCT-$VERSION" ;;
+    php|mysql|mariadb) prefix="$PRODUCT-$VERSION" ;;
     *) exit 2 ;;
 esac
 files=("$prefix-linux-amd64.tar.gz" "$prefix-linux-arm64.tar.gz" VERSION SHA256SUMS.txt)
 sha256sum --strict -c SHA256SUMS.txt
 title="Armilore $PRODUCT $VERSION · Linux amd64 / arm64"
-baseline='AlmaLinux 9 (glibc 2.34)'
+baseline='AlmaLinux 9.6 (9.6 Vault repositories, glibc 2.34)'
 notes="$(printf '%s baseline.\n\nCatalog: rowanchen-com/armilore-appstore@%s\n\nBuilders: %s@%s\n\nSource SHA-256: %s\n\nBuild: %s/%s/actions/runs/%s\n' \
     "$baseline" "$CATALOG_SHA" "$GH_REPO" "$GITHUB_SHA" "$SOURCE_SHA256" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID")"
 

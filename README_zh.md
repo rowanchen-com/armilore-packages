@@ -7,7 +7,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-packages?color=2563eb&style=flat-square" alt="Apache-2.0" /></a>
   <a href="https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-packages/ci.yml?branch=main&label=Builder%20CI&style=flat-square" alt="Builder CI" /></a>
-  <img src="https://img.shields.io/badge/Baseline-AlmaLinux%209%20%28glibc%202.34%29-475569?style=flat-square" alt="glibc 2.34 基线" />
+  <img src="https://img.shields.io/badge/Baseline-AlmaLinux%209.6%20%28glibc%202.34%29-475569?style=flat-square" alt="AlmaLinux 9.6、glibc 2.34 基线" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
 </p>
 
@@ -30,11 +30,15 @@
 |---|---|---|---|
 | Nginx | `nginx` | `pkg-nginx-<版本>` | `nginx-linux-<架构>.tar.gz` |
 | PHP CLI 与 FPM | `php` | `pkg-php-<版本>` | `php-<版本>-linux-<架构>.tar.gz` |
-| MySQL、MariaDB、Percona | `mysql`、`mariadb`、`percona` | `pkg-<产品>-<版本>` | `<产品>-<版本>-linux-<架构>.tar.gz` |
+| MySQL、MariaDB | `mysql`、`mariadb` | `pkg-<产品>-<版本>` | `<产品>-<版本>-linux-<架构>.tar.gz` |
 
 每个 Release 提供 Linux `amd64` 和 `arm64` 两份压缩包，另附 `VERSION` 和 `SHA256SUMS.txt`。
 
-Nginx、PHP、MySQL、MariaDB 和 Percona 均在 AlmaLinux 9（glibc 2.34）上构建。新包自带 glibc 以外的动态依赖，包括 SQL 插件和私有库的依赖。旧版 Ubuntu 构建缺少基线验证标记，切换线上商店前需按版本重建并验证两种架构。[依赖打包脚本](builders/bundle-libs.sh) 设置相对库路径，检查动态链接和 glibc 版本上限。PHP 包保留头文件、`php-config` 和 `phpize`，可用于编译扩展。
+两个架构都在 `almalinux:9.6` 容器中构建，BaseOS、AppStream、CRB 和 extras 固定使用 AlmaLinux 9.6 Vault 源，CRB 按需启用。安装 `patchelf` 后，Nginx、MySQL 和 MariaDB 的构建会禁用 EPEL，PHP 则保留 EPEL 以安装编译依赖。
+
+[依赖打包脚本](builders/bundle-libs.sh) 设置相对库路径，随包附带 glibc 以外的动态依赖，包括 SQL 插件和私有库的依赖。若 ELF 文件要求的 glibc 版本高于 `GLIBC_2.34`，构建会列出文件、版本和对应的导入符号并报错退出。PHP 包保留头文件、`php-config` 和 `phpize`，可用于编译扩展。
+
+每个 SQL 版本的两个架构都必须通过校验，压缩包内的 `lib/.armilore-glibc` 必须标记为 `GLIBC_2.34`。旧版 Ubuntu 构建缺少此标记，切换线上商店前需按版本重建并验证两种架构。
 
 ## 首次切换与后续发布
 

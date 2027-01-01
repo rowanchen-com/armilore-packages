@@ -7,7 +7,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-packages?color=2563eb&style=flat-square" alt="Apache-2.0" /></a>
   <a href="https://github.com/rowanchen-com/armilore-packages/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-packages/ci.yml?branch=main&label=Builder%20CI&style=flat-square" alt="Builder CI" /></a>
-  <img src="https://img.shields.io/badge/Baseline-AlmaLinux%209%20%28glibc%202.34%29-475569?style=flat-square" alt="glibc 2.34 baseline" />
+  <img src="https://img.shields.io/badge/Baseline-AlmaLinux%209.6%20%28glibc%202.34%29-475569?style=flat-square" alt="AlmaLinux 9.6, glibc 2.34 baseline" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
 </p>
 
@@ -30,11 +30,15 @@ All runtime builds call [builders/build.sh](builders/build.sh) with `PRODUCT`, `
 |---|---|---|---|
 | Nginx | `nginx` | `pkg-nginx-<version>` | `nginx-linux-<arch>.tar.gz` |
 | PHP CLI and FPM | `php` | `pkg-php-<version>` | `php-<version>-linux-<arch>.tar.gz` |
-| MySQL, MariaDB, Percona | `mysql`, `mariadb`, `percona` | `pkg-<product>-<version>` | `<product>-<version>-linux-<arch>.tar.gz` |
+| MySQL, MariaDB | `mysql`, `mariadb` | `pkg-<product>-<version>` | `<product>-<version>-linux-<arch>.tar.gz` |
 
 Each release contains Linux archives for `amd64` and `arm64`, plus `VERSION` and `SHA256SUMS.txt`.
 
-Nginx, PHP, MySQL, MariaDB and Percona build on AlmaLinux 9 with glibc 2.34. New archives carry their non-glibc shared dependencies, including those of SQL plugins and private libraries. Rebuild and verify both architectures for each SQL version before switching the live catalog. Older Ubuntu builds do not have the verified baseline marker. [bundle-libs.sh](builders/bundle-libs.sh) sets relative library paths and checks linked dependencies and their glibc requirements. PHP includes headers, `php-config` and `phpize` for extension builds.
+Both architectures build in `almalinux:9.6` with BaseOS, AppStream, CRB and extras pinned to AlmaLinux 9.6 Vault. The workflow enables CRB on demand. After installing `patchelf`, it disables EPEL for Nginx, MySQL and MariaDB. PHP keeps EPEL enabled for its build dependencies.
+
+[bundle-libs.sh](builders/bundle-libs.sh) bundles non-glibc shared dependencies, including those of SQL plugins and private libraries, and sets relative library paths. If an ELF file requires a glibc version above `GLIBC_2.34`, the build reports the file, version and matching imported symbols, then fails. PHP includes headers, `php-config` and `phpize` for extension builds.
+
+For each SQL version, verification requires `lib/.armilore-glibc` to contain `GLIBC_2.34` in both archives. Older Ubuntu builds lack this marker. Rebuild and verify both architectures before switching the live catalog.
 
 ## Publishing and initial cutover
 

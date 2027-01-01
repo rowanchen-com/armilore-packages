@@ -45,7 +45,7 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 345
-    container: almalinux:9
+    container: almalinux:9.6
     defaults:
       run:
         shell: bash
@@ -53,15 +53,56 @@ jobs:
       - name: Prepare native build container
         run: |
           set -euo pipefail
+          # The image tag alone does not pin DNF's rolling major-version mirrors.
+          rm -f /etc/yum.repos.d/almalinux*.repo
+          cat > /etc/yum.repos.d/almalinux-vault.repo <<'REPO'
+          [baseos]
+          name=AlmaLinux 9.6 BaseOS
+          baseurl=https://vault.almalinux.org/9.6/BaseOS/$basearch/os/
+          enabled=1
+          gpgcheck=1
+          gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-9
+
+          [appstream]
+          name=AlmaLinux 9.6 AppStream
+          baseurl=https://vault.almalinux.org/9.6/AppStream/$basearch/os/
+          enabled=1
+          gpgcheck=1
+          gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-9
+
+          [crb]
+          name=AlmaLinux 9.6 CRB
+          baseurl=https://vault.almalinux.org/9.6/CRB/$basearch/os/
+          enabled=0
+          gpgcheck=1
+          gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-9
+
+          [extras]
+          name=AlmaLinux 9.6 Extras
+          baseurl=https://vault.almalinux.org/9.6/extras/$basearch/os/
+          enabled=1
+          gpgcheck=1
+          gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-9
+          REPO
+          # Keep later dependency installs from restoring the default repo files.
+          printf '\nexcludepkgs=almalinux-release,almalinux-repos\n' >> /etc/dnf/dnf.conf
+          dnf clean all
           case "$PRODUCT" in
             nginx|php) ;;
-            mysql|mariadb|percona) echo "JOBS=2" >> "$GITHUB_ENV" ;;
+            mysql|mariadb) echo "JOBS=2" >> "$GITHUB_ENV" ;;
             *) exit 2 ;;
           esac
           dnf -y --setopt=install_weak_deps=False --allowerasing install \
             ca-certificates curl git-core tar gzip file binutils which util-linux \
-            findutils diffutils epel-release
-          dnf -y --enablerepo=crb install patchelf
+            findutils diffutils
+          dnf -y --setopt=install_weak_deps=False install epel-release
+          dnf -y --setopt=install_weak_deps=False --enablerepo=crb install patchelf
+          if [[ $PRODUCT != php ]]; then
+            for repo in /etc/yum.repos.d/epel*.repo; do
+              [[ -f "$repo" ]] || continue
+              mv -- "$repo" "$repo.disabled"
+            done
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -115,7 +156,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$PRODUCT" in
-            mysql|percona) prefix="$PRODUCT-$VERSION"; executable=bin/mysqld ;;
+            mysql) prefix="$PRODUCT-$VERSION"; executable=bin/mysqld ;;
             mariadb) prefix="$PRODUCT-$VERSION"; executable=bin/mariadbd ;;
             nginx) prefix=nginx; executable=sbin/nginx ;;
             php) prefix="php-$VERSION"; executable=bin/php ;;
@@ -130,7 +171,7 @@ jobs:
             # A pinned catalog revision may predate SQL bundling. Never release
             # its system-linked archives as portable packages.
             case "$PRODUCT" in
-              mysql|mariadb|percona)
+              mysql|mariadb)
                 tar -xOzf "$arch/$archive" lib/.armilore-glibc | grep -Fx GLIBC_2.34 ;;
             esac
             # Inspect the ELF machine field without executing either binary.

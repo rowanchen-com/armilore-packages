@@ -7,7 +7,7 @@ on:
         description: 'Runtime'
         type: choice
         required: true
-        options: [nginx, php, mysql, mariadb, percona]
+        options: [nginx, php, mysql, mariadb]
       version:
         description: 'Exact catalog version, default or all'
         type: string
