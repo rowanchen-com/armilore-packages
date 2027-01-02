@@ -1,5 +1,11 @@
 # syntax=docker/dockerfile:1
 ARG VERSION=8.6.1
+
+# The 3.2.16 release predates igbinary's PIE metadata.
+FROM scratch AS igbinary
+ADD --checksum=sha256:941f1cf2ccbecdc1c221dbfae9213439d334be5d490a2f3da2be31e8a00b0cdb \
+    https://codeload.github.com/igbinary/igbinary/tar.gz/refs/tags/3.2.16 /igbinary.tar.gz
+
 FROM php:${VERSION}-fpm
 
 LABEL org.opencontainers.image.source="https://github.com/armilore/containers"
@@ -7,37 +13,31 @@ LABEL org.opencontainers.image.source="https://github.com/armilore/containers"
 COPY --from=ghcr.io/php/pie:bin /pie /usr/local/bin/pie
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
-RUN <<'BUILD'
+RUN --mount=type=bind,source=extensions.php,target=/build-extensions.php \
+    --mount=type=bind,from=igbinary,source=/igbinary.tar.gz,target=/igbinary.tar.gz <<'BUILD'
 set -eu
 chmod 0755 /usr/local/bin/pie /usr/local/bin/composer
 saved_packages="$(apt-mark showmanual)"
 apt-get update
 apt-get install -y --no-install-recommends \
-    libfreetype-dev libicu-dev libjpeg62-turbo-dev libmagickwand-dev \
-    libonig-dev libpng-dev libpq-dev libtool libwebp-dev libxml2-dev \
-    libxslt1-dev libzip-dev unzip
+    libfreetype-dev libgmp-dev libicu-dev libjpeg62-turbo-dev libldap-dev \
+    libmagickwand-dev libmemcached-dev libonig-dev libpng-dev libpq-dev \
+    librabbitmq-dev libsasl2-dev libssl-dev libtool libwebp-dev libxml2-dev \
+    libxslt1-dev libyaml-dev libzip-dev libzstd-dev unzip zlib1g-dev
 
-# The 8.4 image already enables OPcache. PHP 8.5 and newer build it in.
-# PHP 8.6 FPM no longer enables mbstring by default.
-set -- pdo_mysql mysqli pdo_pgsql gd zip intl bcmath exif sockets soap xsl calendar gettext
-if ! php -r 'exit(extension_loaded("mbstring") ? 0 : 1);'; then
-    set -- "$@" mbstring
-fi
+# Keep the configured LDAP sources across the separate core and optional
+# install passes. The installer cleans sources it implicitly extracted.
+docker-php-source extract
 docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp
-docker-php-ext-install -j"$(nproc)" "$@"
+docker-php-ext-configure ldap --with-libdir="lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)" --with-ldap-sasl
+export PIE_WORKING_DIRECTORY=/tmp/pie
+php /build-extensions.php "$(nproc)"
 docker-php-source delete
 
-# PIE uses docker-php-ext-enable in the official PHP images.
-pie install --no-interaction --no-cache phpredis/phpredis:6.4.0
-case "$PHP_VERSION" in
-    # Match Imagick/imagick#795 until the next stable release.
-    8.6.*) export CPPFLAGS="$PHP_CPPFLAGS -DXtOffsetOf=offsetof" ;;
-esac
-pie install --no-interaction --no-cache imagick/imagick:3.8.1
-
-# Retain the packages supplying the installed modules' shared libraries.
+# Keep PIE's build tools for downstream images, plus the runtime libraries of
+# every shared module, including ones that are disabled by default.
 apt-mark auto '.*' >/dev/null
-apt-mark manual $saved_packages >/dev/null
+apt-mark manual $saved_packages libtool unzip >/dev/null
 ldd "$(php-config --extension-dir)"/*.so \
     | awk '$2 == "=>" && $3 ~ /^\// { sub("^/(usr/)?", "", $3); print "*" $3 }' \
     | sort -u | xargs -r dpkg-query --search \
@@ -46,11 +46,13 @@ ldd "$(php-config --extension-dir)"/*.so \
 apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false
 rm -rf /var/lib/apt/lists/* /tmp/* /root/.cache
 
-# Keep extension activation independent of a mounted conf.d directory.
+# Only the official image defaults and the core extensions wrote to conf.d.
 mv "$PHP_INI_DIR/conf.d" "$PHP_INI_DIR/extensions.d"
-mkdir "$PHP_INI_DIR/conf.d"
+chmod 0444 "$PHP_INI_DIR/extensions.d/"*.ini "$PHP_INI_DIR/available-extensions.json"
+chmod 0555 "$PHP_INI_DIR/extensions.d"
+mkdir "$PHP_INI_DIR/extensions-enabled" "$PHP_INI_DIR/conf.d"
 cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 BUILD
 
-ENV PHP_INI_SCAN_DIR=/usr/local/etc/php/extensions.d:/usr/local/etc/php/conf.d
+ENV PHP_INI_SCAN_DIR=/usr/local/etc/php/extensions.d:/usr/local/etc/php/extensions-enabled:/usr/local/etc/php/conf.d
 CMD ["php-fpm", "-F"]

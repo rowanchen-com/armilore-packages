@@ -1,0 +1,59 @@
+{
+  "modules": [
+    {
+      "name": "ngx_brotli",
+      "build_mode": "dynamic",
+      "load_order": 10,
+      "files": ["ngx_http_brotli_filter_module.so", "ngx_http_brotli_static_module.so"],
+      "default_enabled": true,
+      "description": {
+        "zh-CN": "使用 Brotli 压缩响应或发送预压缩的静态文件",
+        "en": "Compress responses with Brotli or serve precompressed static files"
+      }
+    },
+    {
+      "name": "geoip2",
+      "build_mode": "dynamic",
+      "load_order": 20,
+      "files": ["ngx_http_geoip2_module.so", "ngx_stream_geoip2_module.so"],
+      "default_enabled": true,
+      "description": {
+        "zh-CN": "通过 MaxMind 数据库查询 HTTP 和 Stream 客户端的 IP 归属地",
+        "en": "Look up HTTP and stream client locations in a MaxMind database"
+      }
+    },
+    {
+      "name": "rtmp",
+      "build_mode": "dynamic",
+      "load_order": 30,
+      "files": ["ngx_rtmp_module.so"],
+      "default_enabled": false,
+      "description": {
+        "zh-CN": "通过 RTMP 接收和分发直播流",
+        "en": "Receive and distribute live streams over RTMP"
+      }
+    },
+    {
+      "name": "web_dav",
+      "build_mode": "dynamic",
+      "load_order": 40,
+      "files": ["ngx_http_dav_ext_module.so"],
+      "default_enabled": false,
+      "description": {
+        "zh-CN": "为 WebDAV 增加 PROPFIND、OPTIONS、LOCK 和 UNLOCK 方法",
+        "en": "Add PROPFIND, OPTIONS, LOCK and UNLOCK to WebDAV"
+      }
+    },
+    {
+      "name": "http_substitutions_filter",
+      "build_mode": "dynamic",
+      "load_order": 50,
+      "files": ["ngx_http_subs_filter_module.so"],
+      "default_enabled": false,
+      "description": {
+        "zh-CN": "用固定字符串或正则表达式替换 HTTP 响应正文中的文本",
+        "en": "Replace text in HTTP response bodies using strings or regular expressions"
+      }
+    }
+  ]
+}

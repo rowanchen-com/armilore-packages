@@ -9,6 +9,12 @@
 | `ghcr.io/armilore/openresty:<version>` | [OpenResty](images/openresty/versions.json) | Nginx 命令行、HTTP/2 与 HTTP/3、LuaJIT、Brotli、GeoIP2 和 stream |
 | `ghcr.io/armilore/php:<version>-fpm` | [PHP](images/php/versions.json) | 官方 Debian FPM、预装扩展、PIE 与 Composer |
 
+## 动态模块与扩展
+
+[OpenResty 镜像](images/openresty)保留 HTTP/2、HTTP/3、LuaJIT、stream 和 WebDAV 支持。`/usr/local/openresty/nginx/modules/manifest.json` 列出五组动态模块。商店默认启用 Brotli 与 GeoIP2，实例还可选用 RTMP、WebDAV 扩展和 HTTP 响应内容替换。镜像检查会加载模块并校验连接状态与拒绝 TLS 握手指令。
+
+[PHP 镜像](images/php)在 `/usr/local/etc/php/available-extensions.json` 列出核心与可选扩展。启用前请按 PHP 版本查看 `prebuilt` 标记。PHP 依次读取 `extensions.d` 中的核心模块、`extensions-enabled` 中持久化的实例选择和 `conf.d` 中的用户配置。自定义 PIE 包在实例派生镜像中安装。上游署名见 [NOTICE](NOTICE)。
+
 ## 更新镜像
 
 1. 在 [OpenResty 下载页](https://openresty.org/en/download.html) 或 [PHP 官方清单](https://github.com/docker-library/official-images/blob/master/library/php)核对 Linux amd64 和 arm64 的版本。每个支持系列只保留一个数字补丁版本。同步更新 Dockerfile 和校验脚本。
