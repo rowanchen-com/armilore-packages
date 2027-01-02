@@ -22,6 +22,6 @@
 3. 在 `main` 手动运行 [Release](.github/workflows/release.yml)。选择 `all`、`openresty` 或 `php`。版本留空表示全选，也可填写不含 FPM 后缀的完整数字版本。默认关闭发布。
 4. 开启 `publish` 后，全部构建和校验通过才会将验证过的镜像上传到 GHCR，为精确版本和系列别名（如 `8.5-fpm`）合并双架构 OCI 索引。首次发布时将对应的 GitHub Packages 设为 **Public**，确认可匿名拉取再更新商店。
 
-工作流使用仓库自带的令牌，仅发布任务具有软件包写权限。镜像来源指向 [armilore/containers](https://github.com/armilore/containers)。
+PHP 构建通过 BuildKit 的 `COMPOSER_AUTH` 密钥向 PIE 传递 Actions 临时只读令牌，避免触发 GitHub 匿名 API 限流。仅发布任务具有软件包写权限。镜像来源指向 [armilore/containers](https://github.com/armilore/containers)。
 
 构建文件采用 [Apache-2.0](LICENSE)，镜像内软件遵循各自的上游许可证。

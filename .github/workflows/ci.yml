@@ -82,10 +82,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Check Dockerfile and build natively
+        env:
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
         run: |
           set -euo pipefail
+          secrets=()
+          if [[ "$NAME" == php ]]; then
+            secrets+=(--secret id=composer_auth,env=COMPOSER_AUTH)
+          fi
           docker buildx build --check --build-arg VERSION="$VERSION" "images/$NAME"
           docker buildx build --load --provenance=false --build-arg VERSION="$VERSION" \
+            "${secrets[@]}" \
             --label org.opencontainers.image.source=https://github.com/armilore/containers \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
             --label org.opencontainers.image.version="$VERSION" \

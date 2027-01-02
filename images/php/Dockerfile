@@ -14,6 +14,7 @@ COPY --from=ghcr.io/php/pie:bin /pie /usr/local/bin/pie
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 RUN --mount=type=bind,source=extensions.php,target=/build-extensions.php \
+    --mount=type=secret,id=composer_auth,env=COMPOSER_AUTH \
     --mount=type=bind,from=igbinary,source=/igbinary.tar.gz,target=/igbinary.tar.gz <<'BUILD'
 set -eu
 chmod 0755 /usr/local/bin/pie /usr/local/bin/composer

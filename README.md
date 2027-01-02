@@ -22,6 +22,6 @@ The [PHP image](images/php) lists core and optional extensions in `/usr/local/et
 3. On `main`, dispatch [Release](.github/workflows/release.yml). Choose `all`, `openresty` or `php`. Leave `version` blank or enter one exact numeric version without the FPM suffix. Publishing defaults to off.
 4. With `publish` enabled, the workflow uploads verified images to GHCR only after the entire matrix passes. It assembles a two-platform OCI index for each exact tag and its series alias (e.g. `8.5-fpm`). Set each new GitHub package to **Public** and verify anonymous pulls before updating the catalog.
 
-The workflow uses the repository token. Only the publish job has package write permission. Keep the source link pointing to [armilore/containers](https://github.com/armilore/containers).
+The PHP build passes the read-only Actions token to PIE via a BuildKit `COMPOSER_AUTH` secret to avoid anonymous GitHub API limits. Only the publish job has package write permission. Keep the source link pointing to [armilore/containers](https://github.com/armilore/containers).
 
 [Apache-2.0](LICENSE) applies to these build definitions. Image contents retain their upstream licenses.
